@@ -4,13 +4,14 @@
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QSettings>
+#include <QtCore/QStandardPaths>
 
 namespace
 {
 #ifdef Q_OS_WIN
     constexpr auto RunKey = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     constexpr auto RunValue = "HIAudioStreamer";
-#else
+#elif defined(Q_OS_MACOS)
     constexpr auto AgentLabel = "com.helindustries.hiaudiostreamer";
 
     QString AgentFolder()
@@ -23,7 +24,7 @@ namespace
         return AgentFolder() + QStringLiteral("/%1.plist").arg(AgentLabel);
     }
 
-    QByteArray AgentPlist()
+    QByteArray AgentContents()
     {
         const auto program = QCoreApplication::applicationFilePath().toHtmlEscaped();
         return QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -37,6 +38,26 @@ namespace
                               "    <key>ProcessType</key>\n    <string>Interactive</string>\n"
                               "</dict>\n</plist>\n")
             .arg(AgentLabel, program)
+            .toUtf8();
+    }
+#else
+    // The XDG autostart entry every Linux desktop session starts at login
+    QString AgentFolder()
+    {
+        return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+            + QStringLiteral("/autostart");
+    }
+
+    QString AgentPath()
+    {
+        return AgentFolder() + QStringLiteral("/hiaudiostreamer.desktop");
+    }
+
+    QByteArray AgentContents()
+    {
+        return QStringLiteral("[Desktop Entry]\nType=Application\nName=HIAudioStreamer\n"
+                              "Exec=\"%1\"\nIcon=hiaudiostreamer\nX-GNOME-Autostart-enabled=true\n")
+            .arg(QCoreApplication::applicationFilePath())
             .toUtf8();
     }
 #endif
@@ -70,7 +91,7 @@ QString HIAudioStreamer::SetAutostart(bool enabled)
     {
         if (auto file = QFile(AgentPath());
             !QDir().mkpath(AgentFolder()) || !file.open(QIODevice::WriteOnly | QIODevice::Truncate)
-            || file.write(AgentPlist()) < 0)
+            || file.write(AgentContents()) < 0)
         {
             error =
                 QStringLiteral("Could not write %1: %2").arg(file.fileName(), file.errorString());

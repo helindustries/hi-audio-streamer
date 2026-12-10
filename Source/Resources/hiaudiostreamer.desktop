@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=HIAudioStreamer
+Comment=Streams system audio between machines
+Exec=HIAudioStreamer
+Icon=hiaudiostreamer
+Categories=AudioVideo;Audio;Network;

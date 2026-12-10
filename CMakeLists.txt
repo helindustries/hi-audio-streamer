@@ -40,6 +40,8 @@ elseif(APPLE)
     list(APPEND SOURCES Source/MacAudio.mm Source/Resources/AppIcon.icns)
     set_source_files_properties(Source/Resources/AppIcon.icns PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources)
+else()
+    list(APPEND SOURCES Source/LinuxAudio.cpp)
 endif()
 
 qt_add_executable(HIAudioStreamer WIN32 MACOSX_BUNDLE ${SOURCES})
@@ -63,9 +65,23 @@ elseif(APPLE)
     add_custom_command(TARGET HIAudioStreamer POST_BUILD
         COMMAND codesign --force --sign - $<TARGET_BUNDLE_DIR:HIAudioStreamer>
         VERBATIM)
+else()
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3)
+    target_link_libraries(HIAudioStreamer PRIVATE PkgConfig::PipeWire)
 endif()
 
-install(TARGETS HIAudioStreamer BUNDLE DESTINATION . RUNTIME DESTINATION .)
+if(WIN32 OR APPLE)
+    install(TARGETS HIAudioStreamer BUNDLE DESTINATION . RUNTIME DESTINATION .)
+else()
+    include(GNUInstallDirs)
+    install(TARGETS HIAudioStreamer RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES Source/Resources/hiaudiostreamer.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+    install(FILES Source/Resources/AppIcon.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+        RENAME hiaudiostreamer.svg)
+endif()
 if(WIN32)
     file(TO_NATIVE_PATH ${CMAKE_CURRENT_SOURCE_DIR} INSTALLER_SOURCE_DIR)
     file(TO_NATIVE_PATH ${CMAKE_BINARY_DIR} INSTALLER_BUILD_DIR)
